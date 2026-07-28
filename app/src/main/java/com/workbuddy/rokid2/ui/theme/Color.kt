@@ -1,0 +1,31 @@
+package com.workbuddy.rokid2.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+val GreenLight = Color(0xFF006C52)
+val OnGreenLight = Color(0xFFFFFFFF)
+val GreenContainerLight = Color(0xFFD4F7E9)
+val OnGreenContainerLight = Color(0xFF002117)
+val GoldLight = Color(0xFF725C00)
+val GoldContainerLight = Color(0xFFFFE17D)
+val BackgroundLight = Color(0xFFF7F9F7)
+val SurfaceLight = Color(0xFFF7F9F7)
+val SurfaceVariantLight = Color(0xFFE0E4E1)
+val OnSurfaceLight = Color(0xFF1A1C1B)
+val OnSurfaceVariantLight = Color(0xFF424845)
+val OutlineLight = Color(0xFF727975)
+val ErrorLight = Color(0xFFBA1A1A)
+
+val GreenDark = Color(0xFF69DCB6)
+val OnGreenDark = Color(0xFF00382A)
+val GreenContainerDark = Color(0xFF00513D)
+val OnGreenContainerDark = Color(0xFF89F8D1)
+val GoldDark = Color(0xFFE5C449)
+val GoldContainerDark = Color(0xFF564500)
+val BackgroundDark = Color(0xFF111412)
+val SurfaceDark = Color(0xFF111412)
+val SurfaceVariantDark = Color(0xFF424845)
+val OnSurfaceDark = Color(0xFFE1E4E1)
+val OnSurfaceVariantDark = Color(0xFFC0C9C4)
+val OutlineDark = Color(0xFF8A938E)
+val ErrorDark = Color(0xFFFFB4AB)

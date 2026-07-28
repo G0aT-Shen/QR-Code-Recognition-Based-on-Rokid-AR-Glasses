@@ -1,0 +1,8 @@
+# Auto-detect text files and normalize to LF
+* text=auto
+
+# Explicit binary files
+*.jar binary
+*.webp binary
+*.png binary
+*.jpg binary
