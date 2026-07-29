@@ -6,6 +6,7 @@ import java.io.BufferedInputStream
 import java.io.BufferedOutputStream
 import java.io.File
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.ServerSocket
 import java.net.Socket
@@ -291,11 +292,27 @@ class PhotoReceiverServer(
         const val TOKEN = "rokid-scan"
         private const val MAX_BYTES = 30L * 1024 * 1024
 
-        fun localAddress(): String = NetworkInterface.getNetworkInterfaces().toList()
-            .flatMap { it.inetAddresses.toList() }
-            .filterIsInstance<Inet4Address>()
-            .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
-            ?.hostAddress ?: "未连接局域网"
+        // 缓存，避免每次调用因网卡顺序不同返回不同 IP
+        private var cachedLocalAddress: String? = null
+
+        fun localAddress(): String {
+            cachedLocalAddress?.let { return it }
+            val all = NetworkInterface.getNetworkInterfaces().toList()
+                .filter { runCatching { it.isUp }.getOrDefault(false) }
+
+            // 优先 WiFi (wlan)，其次其他 site-local IPv4，不依赖顺序
+            val wifiAddress = all.find { it.name.startsWith("wlan", ignoreCase = true) }
+                ?.inetAddresses?.toList()
+                ?.filterIsInstance<Inet4Address>()
+                ?.firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
+
+            val fallback = all.flatMap { it.inetAddresses.toList() }
+                .filterIsInstance<Inet4Address>()
+                .firstOrNull { !it.isLoopbackAddress && it.isSiteLocalAddress }
+
+            cachedLocalAddress = wifiAddress?.hostAddress ?: fallback?.hostAddress ?: "未连接局域网"
+            return cachedLocalAddress!!
+        }
     }
 }
 

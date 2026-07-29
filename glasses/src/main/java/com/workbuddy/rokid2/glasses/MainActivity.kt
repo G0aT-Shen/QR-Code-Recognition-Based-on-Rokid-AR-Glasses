@@ -7,6 +7,8 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
@@ -31,11 +33,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import android.view.View
 import java.util.concurrent.atomic.AtomicBoolean
 
 class MainActivity : ComponentActivity() {
     private val uploadExecutor = Executors.newSingleThreadExecutor()
+    private val discoveryExecutor = Executors.newSingleThreadScheduledExecutor()
     private val capturing = AtomicBoolean(false)
     private var imageCapture: ImageCapture? = null
     private lateinit var uploadStore: PendingUploadStore
@@ -87,6 +91,7 @@ class MainActivity : ComponentActivity() {
             permissionLauncher.launch(Manifest.permission.CAMERA)
         }
         schedulePendingUploads(forceDiscovery = true)
+        startPeriodicDiscovery()
     }
 
     private fun applyLaunchConfiguration(intent: Intent) {
@@ -125,18 +130,21 @@ class MainActivity : ComponentActivity() {
         val discover = Button(this).apply {
             text = "自动查找手机"
             setOnClickListener { schedulePendingUploads(forceDiscovery = true) }
+            setButtonStyle()
         }
         root.addView(discover, matchWidth(dp(46)))
 
         val testCapture = Button(this).apply {
             text = "立即拍照（调试）"
             setOnClickListener { capturePhoto() }
+            setButtonStyle()
         }
         root.addView(testCapture, matchWidth(dp(46)))
 
         val retry = Button(this).apply {
             text = "重试全部待传照片"
             setOnClickListener { schedulePendingUploads(forceDiscovery = true) }
+            setButtonStyle()
         }
         root.addView(retry, matchWidth(dp(46)))
 
@@ -296,6 +304,26 @@ class MainActivity : ComponentActivity() {
         PhoneDiscoveryClient().discover(currentToken())
     }.getOrNull()
 
+    /** 后台定时（每30秒）尝试发现手机，确保 IP 实时同步 */
+    private fun startPeriodicDiscovery() {
+        discoveryExecutor.scheduleWithFixedDelay(
+            {
+                val current = currentEndpoint()
+                discoverPhone()?.let { phone ->
+                    if (phone.endpoint != current) {
+                        saveEndpoint(phone.endpoint, phone.token)
+                        runOnUiThread {
+                            showStatus("已自动发现手机：${phone.endpoint}")
+                        }
+                        // 发现新手机，立即重试待传照片
+                        schedulePendingUploads(forceDiscovery = false)
+                    }
+                }
+            },
+            PERIODIC_SECONDS, PERIODIC_SECONDS, TimeUnit.SECONDS,
+        )
+    }
+
     private fun saveEndpoint(endpoint: String, token: String) {
         getSharedPreferences(PREFS, MODE_PRIVATE).edit()
             .putString(KEY_ADDRESS, endpoint)
@@ -447,6 +475,7 @@ class MainActivity : ComponentActivity() {
         runCatching { applicationContext.unregisterReceiver(shutterReceiver) }
         imageCapture = null
         uploadExecutor.shutdownNow()
+        discoveryExecutor.shutdownNow()
         super.onDestroy()
     }
 
@@ -472,6 +501,38 @@ class MainActivity : ComponentActivity() {
         height,
     ).apply { topMargin = dp(4) }
 
+    /** 按钮样式：默认透明方框（白边），选中/按下时填充半透明白色 */
+    private fun Button.setButtonStyle() {
+        val radius = dp(8).toFloat()
+        val borderWidth = dp(1)
+
+        // 默认：透明填充 + 白色边框 + 白色文字
+        val normal = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setStroke(borderWidth, 0x66ffffff.toInt())
+            setColor(Color.TRANSPARENT)
+        }
+
+        // 按下/选中：半透明白色填充
+        val pressed = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radius
+            setColor(0x33ffffff.toInt())
+        }
+
+        val states = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_pressed, android.R.attr.state_enabled), pressed)
+            addState(intArrayOf(android.R.attr.state_focused, android.R.attr.state_enabled), pressed)
+            addState(intArrayOf(android.R.attr.state_selected, android.R.attr.state_enabled), pressed)
+            addState(intArrayOf(), normal)
+        }
+
+        background = states
+        setTextColor(Color.WHITE)
+        textSize = 14f
+    }
+
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     companion object {
@@ -485,5 +546,6 @@ class MainActivity : ComponentActivity() {
         private const val DEFAULT_TOKEN = "rokid-scan"
         private const val EXTRA_RECEIVER_URL = "receiver_url"
         private const val EXTRA_RECEIVER_TOKEN = "receiver_token"
+        private const val PERIODIC_SECONDS = 30L
     }
 }

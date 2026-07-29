@@ -10,6 +10,7 @@ glasses/build/
 .idea/
 *.iws
 *.ipr
+.vs/
 
 # --- Kotlin ---
 .kotlin/
@@ -27,8 +28,9 @@ Thumbs.db
 # --- WorkBuddy ---
 .workbuddy/
 
-# --- Backups & Temp ---
+# --- Backups & Archived ---
 _techdebt_backup_*/
+_archived_*/
 
 # --- NDK ---
 *.so
